@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempe Torch — Sports Wire</title>
+<style>
+
+
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--ink); font-family: 'Inter', sans-serif; margin: 0; }
+:root {
+  --bg: #0d1117; --surface: #151b23; --surface-2: #1c232c; --line: #2a323d;
+  --ink: #e8eaed; --muted: #9aa4b2; --red: #e0162b; --red-dark: #b0121f;
+  --chip: #232b35;
+}
+
+/* ---------- Masthead ---------- */
+.masthead { position: sticky; top: 0; z-index: 1000; background: #000; border-bottom: 3px solid var(--red); }
+.masthead-inner { max-width: 1200px; margin: auto; display: flex; align-items: stretch; height: 56px; }
+.brand { background: var(--red); color: #fff; font-family: 'Oswald'; font-weight: 700; font-size: 1.35em; letter-spacing: 2px; display: flex; align-items: center; padding: 0 22px; text-transform: uppercase; }
+.brand span { opacity: .85; font-size: .6em; letter-spacing: 3px; margin-left: 10px; font-weight: 500; }
+.mast-clock { margin-left: auto; display: flex; align-items: center; gap: 18px; padding-right: 20px; font-family: 'Oswald'; font-size: .8em; letter-spacing: 2px; color: #ccc; text-transform: uppercase; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); display: inline-block; margin-right: 8px; animation: blink 1.4s infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* ---------- Score strip ---------- */
+.score-strip { background: #10151b; border-bottom: 1px solid var(--line); overflow-x: auto; white-space: nowrap; }
+.score-strip::-webkit-scrollbar { height: 0; }
+.strip-inner { display: inline-flex; gap: 1px; padding: 10px 16px; }
+.strip-game { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); padding: 8px 14px; font-size: .8em; cursor: default; }
+.strip-game:hover { border-color: var(--red); }
+.strip-game img { height: 20px; width: 20px; object-fit: contain; }
+.strip-score { font-family: 'Oswald'; font-weight: 600; font-size: 1.05em; min-width: 18px; text-align: center; }
+.strip-score.win { color: #fff; } .strip-score.lose { color: #6b7482; }
+.strip-status { color: var(--muted); font-size: .9em; margin-left: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.strip-status.live { color: var(--red); }
+
+/* ---------- Layout ---------- */
+.page { max-width: 1200px; margin: auto; padding: 28px 20px 60px; }
+
+/* ---------- Hero ---------- */
+.hero { border-radius: 10px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); margin-bottom: 40px; }
+.hero-banner { position: relative; min-height: 300px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; background: linear-gradient(105deg, var(--hero-a) -20%, #10151b 55%), #10151b; padding: 34px 300px 0 34px; }
+.hero-logos { position: absolute; right: 30px; top: 50%; transform: translateY(-58%); display: flex; align-items: center; gap: 18px; opacity: .9; }
+.hero-logos img { height: 110px; width: 110px; object-fit: contain; filter: drop-shadow(0 8px 24px rgba(0,0,0,.55)); }
+.hero-vs { font-family: 'Oswald'; font-size: 1.1em; color: #fff; opacity: .5; font-weight: 600; }
+.hero-tag { position: absolute; top: 22px; left: 34px; background: var(--red); color: #fff; font-family: 'Oswald'; font-weight: 600; font-size: .75em; letter-spacing: 2.5px; padding: 6px 14px; text-transform: uppercase; }
+.hero-headline { color: #fff; font-family: 'Oswald'; font-weight: 700; font-size: clamp(1.8em, 3.6vw, 2.9em); line-height: 1.15; max-width: 100%; margin: 0 0 14px; }
+.hero-sub { color: #d7dbe0; font-size: 1em; max-width: 100%; margin: 0 0 18px; line-height: 1.5; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 26px; }
+.hero-byline { border-top: 1px solid var(--line); background: #fff; color: #16181c; padding: 30px 34px 34px; }
+.hero-dateline { font-family: 'Oswald'; font-weight: 600; font-size: .8em; letter-spacing: 2px; text-transform: uppercase; color: var(--red-dark); margin-bottom: 14px; }
+.hero-body { columns: 1; font-size: 1.02em; line-height: 1.85; color: #2a2e33; max-width: 100%; }
+.hero-body p { margin: 0 0 14px; }
+.hero-photo { width: 100%; max-height: 380px; object-fit: cover; display: block; border-bottom: 1px solid var(--line); }
+.hero-caption { font-size: .8em; color: var(--muted); padding: 10px 34px 0; background: #fff; }
+
+/* ---------- Sections & cards ---------- */
+.section-head { display: flex; align-items: center; gap: 14px; margin: 44px 0 18px; }
+.section-title { font-family: 'Oswald'; font-weight: 700; font-size: 1.25em; letter-spacing: 2px; text-transform: uppercase; color: #fff; }
+.section-rule { flex: 1; height: 3px; background: var(--red); border-radius: 2px; opacity: .85; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; transition: transform .15s ease, border-color .15s ease; }
+.card:hover { transform: translateY(-3px); border-color: #3d4854; }
+.card-top { height: 4px; }
+.card-scoreboard { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.sb-team { flex: 1; display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-weight: 700; font-size: .95em; }
+.sb-team img { height: 30px; width: 30px; object-fit: contain; }
+.sb-score { font-family: 'Oswald'; font-weight: 600; font-size: 1.25em; min-width: 34px; text-align: center; }
+.sb-score.win { color: #fff; } .sb-score.lose { color: #6b7482; }
+.sb-status { background: var(--surface-2); display: flex; align-items: center; padding: 0 12px; font-family: 'Oswald'; font-size: .72em; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); text-align: center; }
+.sb-status.live { color: var(--red); font-weight: 600; }
+.card-body { padding: 16px 18px 14px; flex: 1; }
+.card-sport { font-family: 'Oswald'; font-size: .7em; letter-spacing: 2px; color: var(--red); text-transform: uppercase; font-weight: 600; margin-bottom: 8px; }
+.card-headline { font-weight: 800; font-size: 1.06em; line-height: 1.35; margin: 0 0 8px; color: #fff; }
+.card-snippet { font-size: .88em; line-height: 1.6; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.card-meta { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 16px; }
+.chip { background: var(--chip); border: 1px solid var(--line); color: #c8cdd4; font-size: .7em; font-weight: 600; padding: 4px 10px; border-radius: 99px; letter-spacing: .4px; }
+.chip.odds { color: #ffd166; border-color: #3d3722; }
+.chip.live { color: #ff5c6e; border-color: #4a2229; }
+
+/* ---------- Footer ---------- */
+.footer { border-top: 1px solid var(--line); margin-top: 30px; padding: 26px 20px 40px; text-align: center; color: var(--muted); font-size: .82em; line-height: 1.7; }
+.footer strong { color: #c8cdd4; font-family: 'Oswald'; letter-spacing: 2px; text-transform: uppercase; }
+
+@media (max-width: 980px) {
+  .hero-banner { padding-right: 34px; }
+  .hero-logos { display: none; }
+}
+@media (max-width: 720px) {
+  .brand span { display: none; }
+  .mast-clock { gap: 8px; font-size: .68em; }
+}
+</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand">Tempe Torch<span>SPORTS WIRE</span></div>
+      <div class="mast-clock">
+        <span>Thursday, February 12, 2026</span>
+        <span><span class="live-dot"></span><span id="clock">5:42:10 PM MST</span></span>
+      </div>
+    </div>
+  </header>
+  <div class="score-strip"><div class="strip-inner">
+    <div class="strip-game"><img src="https://a.espncdn.com/i/teamlogos/nba/500/dal.png" alt=""><span class="strip-score lose">98</span><span style="opacity:.5">@</span><span class="strip-score win">104</span><img src="https://a.espncdn.com/i/teamlogos/nba/500/lal.png" alt=""><span class="strip-status live">8:22 4th Qtr</span></div>
+    <div class="strip-game"><img src="https://a.espncdn.com/i/teamlogos/nba/500/mil.png" alt=""><span class="strip-score lose">98</span><span style="opacity:.5">@</span><span class="strip-score win">112</span><img src="https://a.espncdn.com/i/teamlogos/nba/500/okc.png" alt=""><span class="strip-status">FINAL</span></div>
+    <div class="strip-game"><img src="https://a.espncdn.com/i/teamlogos/cbk/500/morgan.png" alt=""><span class="strip-score">0</span><span style="opacity:.5">@</span><span class="strip-score">0</span><img src="https://a.espncdn.com/i/teamlogos/cbk/500/asu.png" alt=""><span class="strip-status">Thu 8:00</span></div>
+    <div class="strip-game"><img src="https://a.espncdn.com/i/teamlogos/nhl/500/sjs.png" alt=""><span class="strip-score">2</span><span style="opacity:.5">@</span><span class="strip-score">2</span><img src="https://a.espncdn.com/i/teamlogos/nhl/500/lak.png" alt=""><span class="strip-status live">2nd</span></div>
+  </div></div>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-banner" style="--hero-a: #552583; background: linear-gradient(105deg, #552583 -30%, #10151b 60%);">
+        <div class="hero-tag">LIVE — NBA</div>
+        <div class="hero-logos"><img src="https://a.espncdn.com/i/teamlogos/nba/500/dal.png" alt=""><span class="hero-vs">VS</span><img src="https://a.espncdn.com/i/teamlogos/nba/500/lal.png" alt=""></div>
+        <h1 class="hero-headline">Doncic scores 35 as Lakers edge Mavericks 104-98 in his return to Dallas lineup</h1>
+        <p class="hero-sub">Dallas Mavericks (19-34) at Los Angeles Lakers (32-21) — crypto.com Arena</p>
+        <div class="hero-meta"><span class="chip odds">LAL -6.5 O/U 224.5</span><span class="chip live">LIVE — 8:22 4th Qtr</span><span class="chip">TV: ESPN</span><span class="chip">62°F, clear</span></div>
+      </div>
+      <div class="hero-byline">
+        <div class="hero-dateline">Los Angeles, Feb 12 — Tempe Torch Wire</div>
+        <div class="hero-body">
+          <p>LOS ANGELES — Luka Doncic scored 35 points against the franchise that traded him, and the Los Angeles Lakers held off the Dallas Mavericks 104-98 on Thursday night. Doncic added 11 rebounds and nine assists.</p>
+          <p>Austin Reaves scored 19 for the Lakers, who won their fourth straight. Anthony Davis had 24 points and 14 rebounds for Dallas in his first game back from injury.</p>
+          <p>The Mavs cut a 17-point deficit to three in the fourth quarter before Los Angeles closed on a 9-3 run.</p>
+        </div>
+      </div>
+    </section>
+    <div class="section-head"><span class="section-title">NBA</span><span class="section-rule"></span></div>
+    <div class="card-grid">
+      <article class="card">
+        <div class="card-top" style="background: #007ac1;"></div>
+        <div class="card-scoreboard">
+          <div class="sb-team"><img src="https://a.espncdn.com/i/teamlogos/nba/500/mil.png" alt="">Bucks<span class="sb-score lose">98</span></div>
+          <div class="sb-team"><img src="https://a.espncdn.com/i/teamlogos/nba/500/okc.png" alt="">Thunder<span class="sb-score win">112</span></div>
+          <div class="sb-status">Final</div>
+        </div>
+        <div class="card-body">
+          <div class="card-sport">NBA</div>
+          <h3 class="card-headline">Thunder pull away late to beat Bucks 112-98 (Final)</h3>
+          <div class="card-snippet">OKLAHOMA CITY — The Oklahoma City Thunder pulled away late to beat the Milwaukee Bucks 112-98 on Thursday night. The Thunder, listed as 13.5-point favorites, took care of the number. Season leaders: Shai Gilgeous-Alexander (32.4 PPG). The Bucks will look to regroup.</div>
+        </div>
+        <div class="card-meta"><span class="chip odds">OKC -13.5 O/U 232.5</span></div>
+      </article>
+      <article class="card">
+        <div class="card-top" style="background: #8c1b40;"></div>
+        <div class="card-scoreboard">
+          <div class="sb-team"><img src="https://a.espncdn.com/i/teamlogos/cbk/500/morgan.png" alt="">Bears<span class="sb-score">0</span></div>
+          <div class="sb-team"><img src="https://a.espncdn.com/i/teamlogos/cbk/500/asu.png" alt="">Sun Devils<span class="sb-score">0</span></div>
+          <div class="sb-status">Thu 8:00</div>
+        </div>
+        <div class="card-body">
+          <div class="card-sport">MEN'S COLLEGE HOOPS</div>
+          <h3 class="card-headline">Preview: Morgan State Bears at Arizona State Sun Devils</h3>
+          <div class="card-snippet">TEMPE — The Arizona State Sun Devils (18-7) host the Morgan State Bears (8-17) at Mountain America Stadium, with tip set for Thursday at 8:00 PM MST. No line has been posted yet for this matchup. Watch: Star Player (27.8 PPG) leads the Sun Devils.</div>
+        </div>
+        <div class="card-meta"><span class="chip">TV: ESPN+</span><span class="chip">72°F, clear</span></div>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <strong>Tempe Torch Sports Wire</strong><br>
+    Reporting compiled from the Associated Press and ESPN wire services &middot; Odds via DraftKings &middot; Weather via OpenWeather<br>
+    Edition of Thursday, February 12, 2026 &middot; Last updated 5:42 PM MST
+  </footer>
+  <script>
+    function tickClock() {
+      var el = document.getElementById('clock');
+      if (!el) return;
+      var now = new Date();
+      var opts = { hour: 'numeric', minute: '2-digit', second: '2-digit',
+                   hour12: true, timeZone: 'America/Phoenix' };
+      el.textContent = now.toLocaleTimeString('en-US', opts) + ' MST';
+    }
+    tickClock(); setInterval(tickClock, 1000);
+  </script>
+</body>
+</html>
