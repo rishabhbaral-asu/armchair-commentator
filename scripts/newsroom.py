@@ -372,71 +372,91 @@ def get_data(
         return results
 
     for event in data.get("events", []):
-        eid = event["id"]
+        eid = event.get("id", "")
         if not event.get("competitions") or eid in seen_ids:
             continue
 
-        comp = event["competitions"][0]
-        team_objs = comp.get("competitors") or []
-        if len(team_objs) < 2:
+        try:
+            game = _build_game(event, sport, league, league_label, whitelist)
+        except Exception as e:  # noqa: BLE001 - one bad event must not kill the run
+            logging.warning(f"Skipping malformed event {eid} ({league}): {e}")
+            continue
+        if game is None:
             continue
 
-        team_names = [_extract_team(t)["name"].lower() for t in team_objs]
-        if not any(any(w in n for w in whitelist) for n in team_names):
-            continue
-
-        home = _extract_team(team_objs[0])
-        away = _extract_team(team_objs[1])
-
-        venue_info = comp.get("venue", {}) or {}
-        venue = venue_info.get("fullName") or venue_info.get("name") or ""
-        city = (venue_info.get("address") or {}).get("city", "Unknown City")
-
-        broadcast = ""
-        for b in comp.get("broadcasts") or []:
-            names = [n.get("short", "") or n.get("name", "") for n in b.get("names", [])]
-            if names:
-                broadcast = names[0]
-                break
-
-        odds_list = comp.get("odds") or []
-        odds_details, over_under = "", ""
-        if odds_list:
-            odds_details = odds_list[0].get("details", "") or ""
-            ou = odds_list[0].get("overUnder")
-            over_under = str(ou) if ou else ""
-
-        status_type = event["status"]["type"]
-        is_final = status_type["name"] == "STATUS_FINAL"
-
-        game = {
-            "id": eid,
-            "iso_date": event["date"],
-            "league": league,
-            "league_label": league_label,
-            "sport_type": sport,
-            "home": home,
-            "away": away,
-            "status_text": status_type.get("description", "") or status_type.get("detail", ""),
-            "state": status_type.get("state", "pre"),
-            "is_final": is_final,
-            "venue": venue or "Venue TBD",
-            "city": city,
-            "broadcast": broadcast,
-            "odds_details": odds_details,
-            "over_under": over_under,
-        }
-        game["weather"] = get_live_weather(city)
+        game["weather"] = get_live_weather(game["city"])
         game["story"] = fetch_full_narrative(game)
 
         seen_ids.add(eid)
         results.append(game)
         has_wire = bool(game["story"].get("body"))
         logging.info(
-            f"Processed: {away['name']} @ {home['name']} [{game['state']}] — wire copy: {has_wire}"
+            f"Processed: {game['away']['name']} @ {game['home']['name']} "
+            f"[{game['state']}] - wire copy: {has_wire}"
         )
 
     return results
+
+
+def _build_game(
+    event: Dict[str, Any], sport: str, league: str, league_label: str, whitelist: List[str]
+) -> Optional[Dict[str, Any]]:
+    """Shape one scoreboard event into our game dict. None = not for us."""
+    eid = event["id"]
+    comp = event["competitions"][0]
+
+    team_objs = comp.get("competitors") or []
+    if len(team_objs) < 2:
+        return None
+
+    teams = [_extract_team(t) for t in team_objs]
+    if not any(any(w in t["name"].lower() for w in whitelist) for t in teams):
+        return None
+
+    home, away = teams[0], teams[1]
+
+    venue_info = comp.get("venue") or {}
+    venue = venue_info.get("fullName") or venue_info.get("name") or ""
+    city = (venue_info.get("address") or {}).get("city", "Unknown City")
+
+    broadcast = ""
+    for b in comp.get("broadcasts") or []:
+        names = []
+        for n in b.get("names") or []:
+            if isinstance(n, dict):
+                names.append(n.get("short", "") or n.get("name", ""))
+            elif isinstance(n, str):
+                names.append(n)
+        if names:
+            broadcast = names[0]
+            break
+
+    odds_list = comp.get("odds") or []
+    odds_details, over_under = "", ""
+    if odds_list and isinstance(odds_list[0], dict):
+        odds_details = odds_list[0].get("details", "") or ""
+        ou = odds_list[0].get("overUnder")
+        over_under = str(ou) if ou else ""
+
+    status_type = event["status"]["type"]
+
+    return {
+        "id": eid,
+        "iso_date": event["date"],
+        "league": league,
+        "league_label": league_label,
+        "sport_type": sport,
+        "home": home,
+        "away": away,
+        "status_text": status_type.get("description", "") or status_type.get("detail", ""),
+        "state": status_type.get("state", "pre"),
+        "is_final": status_type.get("name") == "STATUS_FINAL",
+        "venue": venue or "Venue TBD",
+        "city": city,
+        "broadcast": broadcast,
+        "odds_details": odds_details,
+        "over_under": over_under,
+    }
 
 
 # --- 4. RENDERER (ESPN / BR-style front page) ---
