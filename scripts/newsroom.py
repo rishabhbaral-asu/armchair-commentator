@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import pytz
 import requests
 
+
+from editorial_engine import fetch_editorial_story, paragraphs_to_html
 # --- 1. CONFIGURATION & SETUP ---
 logging.basicConfig(
     level=logging.INFO,
@@ -274,39 +276,9 @@ def build_synthetic_recap(game: Dict[str, Any]) -> str:
     return " ".join(sentences)
 
 
-def fetch_full_narrative(game: Dict[str, Any]) -> Dict[str, str]:
-    """
-    Three-tier story desk:
-      1. Real wire article from ESPN's API (AP-quality copy + photo).
-      2. Handcrafted preview/recap built from live data.
-      3. Graceful "developing" note only if we somehow have nothing.
-    """
-    article = fetch_wire_article(game["id"], game["sport_type"], game["league"])
-    if article:
-        return article
-
-    if game["is_final"]:
-        body = build_synthetic_recap(game)
-        headline = (
-            f"{game['away']['name']} {game['away']['score']}, "
-            f"{game['home']['name']} {game['home']['score']} (Final)"
-        )
-        if int(game["away"]["score"]) == int(game["home"]["score"]):
-            headline = f"{away} and {home} finish level"
-        return {
-            "headline": headline,
-            "body": body,
-            "image": game["home"]["logo"],
-            "caption": "",
-        }
-
-    body = build_preview_story(game)
-    return {
-        "headline": f"Preview: {game['away']['name']} at {game['home']['name']}",
-        "body": body,
-        "image": game["home"]["logo"],
-        "caption": "",
-    }
+def fetch_full_narrative(game: Dict[str, Any]) -> Dict[str, Any]:
+    """Retrieve a source article or produce a fact-checked brief."""
+    return fetch_editorial_story(game)
 
 
 def get_live_weather(city: str) -> str:
@@ -317,7 +289,7 @@ def get_live_weather(city: str) -> str:
     if OPENWEATHER_API_KEY == "MISSING_KEY":
         return ""
     url = (
-        f"http://api.openweathermap.org/data/2.5/weather?q={city}"
+        f"https://api.openweathermap.org/data/2.5/weather?q={city}"
         f"&appid={OPENWEATHER_API_KEY}&units=imperial"
     )
     weather = ""
@@ -346,12 +318,14 @@ def _extract_team(team_obj: Dict[str, Any]) -> Dict[str, Any]:
     t = team_obj.get("team", {})
     return {
         "name": t.get("displayName", ""),
+        "location": t.get("location", ""),
         "short": t.get("shortDisplayName", "") or t.get("abbreviation", ""),
         "abbr": t.get("abbreviation", ""),
         "logo": t.get("logo", ""),
         "color": t.get("color", "1a1a1a"),
         "alt_color": t.get("alternateColor", "333333"),
         "record": record,
+        "rank": (team_obj.get("curatedRank") or {}).get("current") if isinstance(team_obj.get("curatedRank"), dict) else (team_obj.get("curatedRank") or team_obj.get("rank")),
         "score": team_obj.get("score", "0"),
         "leaders": team_obj.get("leaders") or [],
     }
@@ -412,9 +386,17 @@ def _build_game(
     teams = [_extract_team(t) for t in team_objs]
     if not any(any(w in t["name"].lower() for w in whitelist) for t in teams):
         return None
-
-    home, away = teams[0], teams[1]
-
+    home_obj = next(
+        (t for t in team_objs if t.get("homeAway") == "home"),
+        None,
+    )
+    away_obj = next(
+        (t for t in team_objs if t.get("homeAway") == "away"),
+        None,
+    )
+    if not home_obj or not away_obj:
+        return None
+    home, away = _extract_team(home_obj), _extract_team(away_obj)
     venue_info = comp.get("venue") or {}
     venue = venue_info.get("fullName") or venue_info.get("name") or ""
     city = (venue_info.get("address") or {}).get("city", "Unknown City")
@@ -453,6 +435,7 @@ def _build_game(
         "is_final": status_type.get("name") == "STATUS_FINAL",
         "venue": venue or "Venue TBD",
         "city": city,
+        "region": (venue_info.get("address") or {}).get("state", ""),
         "broadcast": broadcast,
         "odds_details": odds_details,
         "over_under": over_under,
@@ -649,19 +632,7 @@ def _strip_chips(games: List[Dict[str, Any]]) -> str:
 
 
 def _story_paragraphs(body: str, max_paras: int = 0) -> str:
-    paras = [p.strip() for p in re.split(r"\.\s+(?=[A-Z\"'])", body) if p.strip()]
-    # Regroup into readable chunks of ~2 sentences.
-    grouped, buf = [], []
-    for p in paras:
-        buf.append(p if p.endswith(".") else p + ".")
-        if len(buf) >= 2:
-            grouped.append(" ".join(buf))
-            buf = []
-    if buf:
-        grouped.append(" ".join(buf))
-    if max_paras:
-        grouped = grouped[:max_paras]
-    return "".join(f"<p>{_esc(p)}</p>" for p in grouped)
+    return paragraphs_to_html(body, max_paras)
 
 
 def _hero(games: List[Dict[str, Any]]) -> str:
@@ -710,7 +681,7 @@ def _hero(games: List[Dict[str, Any]]) -> str:
       </div>
       {image_html}
       <div class="hero-byline">
-        <div class="hero-dateline">{_esc(game['city'].title())}, {_esc(datetime.fromisoformat(game['iso_date'].replace('Z','+00:00')).astimezone(MST).strftime('%B %-d'))} — {_esc('Tempe Torch Wire')}</div>
+        <div class="hero-dateline">{_esc(game['city'].title())}, {_esc(datetime.fromisoformat(game['iso_date'].replace('Z','+00:00')).astimezone(MST).strftime('%B %-d'))} — {_esc(game['story'].get('byline') or game['story'].get('source_name') or 'Tempe Torch Sports Desk')}</div>
         <div class="hero-body">{_story_paragraphs(body)}</div>
       </div>
     </section>"""
@@ -791,7 +762,7 @@ def generate_html(games: List[Dict[str, Any]]) -> None:
   </main>
   <footer class="footer">
     <strong>Tempe Torch Sports Wire</strong><br>
-    Reporting compiled from the Associated Press and ESPN wire services &middot; Odds via DraftKings &middot; Weather via OpenWeather<br>
+    Scores and schedules via ESPN. Article sources and original Tempe Torch briefs are identified with each story.<br>
     Edition of {_esc(date_line)} &middot; Last updated {_esc(updated)}
   </footer>
   {JS}
@@ -851,8 +822,14 @@ def export_json(games: List[Dict[str, Any]]) -> None:
             "dateline": g["city"],
             "body": g["story"].get("body") or "",
             "image_url": g["story"].get("image") or "",
+            "story_type": g["story"].get("story_type", ""),
+            "source_name": g["story"].get("source_name", ""),
+            "source_url": g["story"].get("source_url", ""),
+            "byline": g["story"].get("byline", ""),
+            "published_at": g["story"].get("published_at", ""),
+            "is_original": g["story"].get("is_original", False),
             "game_data": _game_public_record(g),
-            "box_score": None,
+            "box_score": g["story"].get("reporting_packet") or None,
         })
 
     try:
